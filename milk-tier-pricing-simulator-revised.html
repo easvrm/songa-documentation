@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Milk Tier Pricing Simulator</title>
+<meta name="claude:search" content="Interactive simulator for tiered milk purchase prices. Move volume thresholds, price gaps, farmer price sensitivity and trust, and see a distribution chart of farmers, who leaves, who pools milk, and the net effect on margin. Looks like a clean analytics dashboard with sliders, KPI cards and charts.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{
+  --bg:#f6f5f1;--card:#ffffff;--fg:#1d2527;--muted:#5d6b6e;--line:#dfe3e1;--accent:#1e7a63;--accent-soft:#e1f0eb;
+  --t1:#e0a030;--t2:#4f86c6;--t3:#7b5ea7;--combine:#2fa36b;--churn:#d6453d;--pos:#1e7a63;--neg:#c23b32;--warn:#b7791f;--warn-bg:#fbf1dc;--ok-bg:#e1f0eb;--bad-bg:#fbe6e4;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12181a;--card:#1b2427;--fg:#e8eeee;--muted:#9aaaad;--line:#2c3a3d;--accent:#4cc3a1;--accent-soft:#1d3a33;
+  --t1:#e8b04a;--t2:#6aa0de;--t3:#9d84c9;--combine:#47c286;--churn:#ef6a62;--pos:#4cc3a1;--neg:#ef7a72;--warn:#e3b04f;--warn-bg:#3a3017;--ok-bg:#1d3a33;--bad-bg:#43211f;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12181a;--card:#1b2427;--fg:#e8eeee;--muted:#9aaaad;--line:#2c3a3d;--accent:#4cc3a1;--accent-soft:#1d3a33;
+  --t1:#e8b04a;--t2:#6aa0de;--t3:#9d84c9;--combine:#47c286;--churn:#ef6a62;--pos:#4cc3a1;--neg:#ef7a72;--warn:#e3b04f;--warn-bg:#3a3017;--ok-bg:#1d3a33;--bad-bg:#43211f;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Inter,system-ui,sans-serif;margin:0;
+  padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font:600 26px/1.15 "Space Grotesk",Inter,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+h2{font:600 15px/1.2 "Space Grotesk",Inter,sans-serif;margin:0 0 10px}
+.sub{color:var(--muted);max-width:78ch;margin:0 0 16px}
+.layout{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:960px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.controls{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+@media (max-width:960px){.controls{position:static;max-height:none}}
+.grp{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.grp:first-child{border-top:0;padding-top:0;margin-top:0}
+.grp h3{font:600 11px/1 Inter;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}
+.ctl{margin-bottom:11px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-weight:500;font-size:13px;margin-bottom:3px}
+.ctl label b{font-variant-numeric:tabular-nums;font-weight:600}
+.ctl .help{color:var(--muted);font-size:11.5px;margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:8px}
+.seg button{border:0;background:transparent;color:var(--fg);padding:6px 11px;font:500 12.5px Inter;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.presets button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:5px 10px;font:500 12px Inter;cursor:pointer}
+.presets button:hover{border-color:var(--accent)}
+.presets button.rec{border-color:var(--accent);background:var(--accent-soft);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.kpi .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.kpi .v{font:600 24px/1.15 "Space Grotesk",Inter,sans-serif;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.chip{font-size:12px;border-radius:999px;padding:3px 10px;font-weight:500}
+.chip.ok{background:var(--ok-bg);color:var(--pos)}.chip.warn{background:var(--warn-bg);color:var(--warn)}.chip.bad{background:var(--bad-bg);color:var(--neg)}
+.stack{display:grid;gap:14px;min-width:0}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{fill:var(--muted);font:11px Inter,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--accent-soft)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.tip{position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);padding:6px 9px;border-radius:6px;font-size:12px;z-index:5;display:none;max-width:240px}
+select{font:500 12.5px Inter;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:4px 8px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--muted);font-size:13px;max-width:90ch}
+.rec-box{background:var(--accent-soft);border:1px solid var(--accent);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px}
+.rec-box b{font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+</style>
+</head><body>
+<div class="wrap">
+  <h1>Milk tier pricing simulator</h1>
+  <p class="sub">Test how thresholds and price gaps change what Songa earns, who leaves, and who pools milk to reach a better tier. Built on <b id="nF"></b> farmers from the farmer consistency export (one month of deliveries, five hubs; Ogembo has only 3 farmers). All prices are KES per kg paid to the farmer.</p>
+
+  <div class="layout">
+    <aside class="card controls" id="controls">
+      <div class="grp">
+        <h3>Hub</h3>
+        <div class="seg" id="segHub" role="group" aria-label="Hub" style="flex-wrap:wrap"></div>
+        <div class="help" style="color:var(--muted);font-size:11.5px">Charts, KPIs and tiers follow the selected hub. Pooling only happens inside a hub, so the hubs are independent.</div>
+      </div>
+      <div class="grp">
+        <h3>Designs</h3>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div class="grp">
+        <h3>Tiers and thresholds</h3>
+        <div class="seg" id="segMetric" role="group" aria-label="Measure"><button data-v="coll" aria-pressed="true">kg per collection</button><button data-v="month" aria-pressed="false">kg per month</button></div><br>
+        <div class="seg" id="segTiers" role="group" aria-label="Tiers"><button data-v="2" aria-pressed="false">2 tiers</button><button data-v="3" aria-pressed="true">3 tiers</button></div>
+        <div id="c-thr"></div>
+      </div>
+      <div class="grp"><h3>Prices (KES per kg)</h3><div id="c-price"></div><div class="help" style="color:var(--muted);font-size:11.5px" id="gapNote"></div></div>
+      <div class="grp"><h3>How farmers react</h3><div id="c-beh"></div></div>
+      <div class="grp"><h3>Songa economics</h3><div id="c-eco"></div></div>
+    </aside>
+
+    <main class="stack">
+      <div class="kpis" id="kpis"></div>
+      <div class="chips" id="chips"></div>
+
+      <section class="card">
+        <div class="row"><h2>Who is where: farmers by volume <span id="histHub" style="color:var(--muted);font-weight:500"></span></h2><span style="color:var(--muted);font-size:12px">drag a dashed line to move a threshold</span></div>
+        <svg id="hist" viewBox="0 0 780 300" role="img" aria-label="Distribution of farmers by volume with tier thresholds"></svg>
+        <div class="legend" id="histLegend"></div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2>Where the milk comes from: volume by farmer size <span id="histHubV" style="color:var(--muted);font-weight:500"></span></h2><span style="color:var(--muted);font-size:12px">same bins and colours as above</span></div>
+        <svg id="histV" viewBox="0 0 780 300" role="img" aria-label="Total milk volume by kg per collection with tier thresholds"></svg>
+        <div class="legend" id="histLegendV"></div>
+      </section>
+
+      <section class="card">
+        <h2>Tiers: before and after farmers react</h2>
+        <div class="tablewrap"><table id="tierTable"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2>Profitability by hub</h2><span style="color:var(--muted);font-size:12px">click a hub to filter the page · net impact vs paying today's price to everyone</span></div>
+        <div class="tablewrap"><table id="hubTable"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="row"><h2>Sensitivity: net impact on Songa margin</h2>
+          <label style="font-size:12.5px;color:var(--muted)">Vary <select id="sweepVar"></select></label></div>
+        <svg id="sweep" viewBox="0 0 780 240" role="img" aria-label="Net impact versus the selected variable"></svg>
+        <div class="legend"><span>Line: expected monthly impact vs paying 58 to everyone. Band: run-to-run spread. Dot: your current setting.</span></div>
+      </section>
+
+      <section class="card">
+        <h2>Compare designs under your current assumptions</h2>
+        <div class="tablewrap"><table id="cmpTable"></table></div>
+      </section>
+
+      <section class="card">
+        <h2>Reading guide and assumptions</h2>
+        <div id="recText"></div>
+        <details><summary>How the model works</summary>
+          <ul>
+            <li><b>Tiering:</b> each farmer is placed in a tier by their average kg per collection (or kg per month). Tier prices replace today's flat price.</li>
+            <li><b>Leaving:</b> a farmer whose price falls below today's price leaves with probability elasticity × (price cut ÷ today's price), capped at 100%. At elasticity 10, a 1 KES cut means about 17% of affected farmers leave.</li>
+            <li><b>Loyalty:</b> a farmer paid above today's price delivers more: loyalty share × elasticity × (price rise ÷ today's price), capped at +60%. The default share is 25%, because the 2026 rises produced little extra milk compared with the churn caused by the cuts.</li>
+            <li><b>Pooling:</b> a farmer below a tier is willing to pool with probability trust × min(1, price gain ÷ 1 KES). At 50% trust, half of the farmers would consider it for a 1 KES gain, fewer for a smaller gap. Willing farmers team up with 1 or 2 others (groups of up to 3) from the same neighbourhood: random clusters of 30 farmers within a hub. The group's combined volume must reach the threshold. A pooled group is paid the higher tier's price on every member's milk and delivers once, so quality checks are saved. Pooling does not depend on the elasticity.</li>
+            <li><b>Songa margin:</b> volume × (resale price − price paid) − quality-check cost × collections. The comparison is always against paying today's flat price to everyone with no reaction.</li>
+            <li><b>Noise:</b> pooling is random, so each result is an average of 40 runs. Churn and extra supply are expected values.</li>
+          </ul>
+        </details>
+        <details><summary>Assumptions to confirm</summary>
+          <ul>
+            <li>Every farmer row in the export shows 1 active month (8.3% consistency), so volumes are read as one month. Kg per collection does not depend on that reading.</li>
+            <li>Resale margin of 5.5 KES per kg at today's price comes from the business plan buy/sell margin. Quality-check cost of 5 KES per collection is an estimate, not a measured figure. Both are editable.</li>
+            <li>The model has no cost for the extra effort of running pooled groups, no extra collection-route cost for small farmers beyond quality checks, and no response from competitors.</li>
+            <li>Default elasticity of 3 comes from the May 2026 price cuts (about 2.4 at Magena, 4.4 at Ogembo, 0.4 at Kilgoris). Those cuts were from 45 to 41.5 KES and coincided with other changes (season, falling Kilgoris volume), so treat 2 to 5 as a range. The data has no split by farmer size.</li><li>Trust (willingness to pool) is a judgement, not measured. The sensitivity chart shows where each design flips.</li>
+          </ul>
+        </details>
+      </section>
+    </main>
+  </div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+/* Tiered milk pricing simulation engine (shared by the page and the Node optimiser).
+   One row per farmer: total kg in the observed month, collection events, hub.
+   Behaviour model:
+   - Farmers whose final price is below the current price P0 leave with probability
+     min(1, eps * drop / P0)   (expected value, no sampling noise).
+   - Farmers whose final price is above P0 deliver more: +upShare * eps * gain / P0.
+   - Farmers in a lower tier may try to pool milk with neighbours (same village) to reach
+     a higher tier. Willingness = min(1, eps * gain / P0) * trust. A group forms only if the
+     willing neighbours in the village can reach the threshold within G members.
+   - Pooled groups deliver once: collection events saved = sum(events) - max(events). */
+(function (root) {
+  const E = {};
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  E.prepare = function (raw) {
+    const n = raw.f.length;
+    const total = new Float64Array(n), cols = new Float64Array(n), avg = new Float64Array(n), hub = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
+      total[i] = raw.f[i][0]; cols[i] = raw.f[i][1]; hub[i] = raw.f[i][2];
+      avg[i] = total[i] / cols[i];
+    }
+    const rnd = mulberry32(2026), key = new Float64Array(n);
+    for (let i = 0; i < n; i++) key[i] = rnd();
+    return { n, total, cols, avg, hub, hubs: raw.hubs, key, uCache: {}, vCache: {} };
+  };
+  function villages(D, size) {
+    if (D.vCache[size]) return D.vCache[size];
+    const byHub = {};
+    for (let i = 0; i < D.n; i++) (byHub[D.hub[i]] = byHub[D.hub[i]] || []).push(i);
+    const out = [];
+    Object.keys(byHub).forEach(h => {
+      const idx = byHub[h].sort((a, b) => D.key[a] - D.key[b]);
+      for (let s = 0; s < idx.length; s += size) out.push(Int32Array.from(idx.slice(s, s + size)));
+    });
+    D.vCache[size] = out;
+    return out;
+  }
+  function uniforms(D, runs, seed) {
+    const k = runs + '|' + seed;
+    if (D.uCache[k]) return D.uCache[k];
+    const u = new Float64Array(runs * D.n);
+    const r = mulberry32(seed);
+    for (let i = 0; i < u.length; i++) u[i] = r();
+    D.uCache[k] = u;
+    return u;
+  }
+  /* P: {metric:'coll'|'month', tiers:2|3, T:[T1,T2], price:[low,mid,high] (2 tiers: [low,high]),
+         P0, eps, upShare, trust, G, village, R, cq} */
+  E.simulate = function (P, D, runs, seed) {
+    runs = runs || 30; seed = seed || 7;
+    const n = D.n, v = P.metric === 'coll' ? D.avg : D.total;
+    const nT = P.tiers, pr = P.price, thr = P.T;
+    const P0 = P.P0, eps = P.eps, up = P.upShare, trust = P.trust, G = P.G;
+    const vils = villages(D, P.village);
+    const U = uniforms(D, runs, seed);
+    const t0 = new Int32Array(n);
+    for (let i = 0; i < n; i++) { let t = 0; for (let k = 0; k < nT - 1; k++) if (v[i] >= thr[k]) t = k + 1; t0[i] = t; }
+    const ft = new Int32Array(n), inG = new Uint8Array(n);
+    const acc = { cnt: [0, 0, 0], vol: [0, 0, 0], cnt0: [0, 0, 0], vol0: [0, 0, 0], churnF: 0, churnV: 0, grpF: 0, groups: 0, payout: 0, volume: 0, margin: 0, qc: 0, eventsSaved: 0, contrib: 0 };
+    const deltas = [];
+    const nH = D.hubs.length, hv0 = new Float64Array(nH), he0 = new Float64Array(nH), hn = new Int32Array(nH);
+    const HB = []; for (let h = 0; h < nH; h++) HB.push({ contrib: 0, churnF: 0, churnV: 0, grpF: 0, groups: 0, eventsSaved: 0, volume: 0, payout: 0, margin: 0, qc: 0, cnt: [0, 0, 0], vol: [0, 0, 0], cnt0: [0, 0, 0], vol0: [0, 0, 0], dl: [] });
+    const H = P.binIdx ? { nb: P.nb, stay: new Float64Array(P.nb), promo: new Float64Array(P.nb), churn: new Float64Array(P.nb), stayV: new Float64Array(P.nb), promoV: new Float64Array(P.nb), churnV: new Float64Array(P.nb) } : null;
+    let totV0 = 0, totE0 = 0;
+    for (let i = 0; i < n; i++) { totV0 += D.total[i]; totE0 += D.cols[i]; acc.cnt0[t0[i]]++; acc.vol0[t0[i]] += D.total[i]; const h = D.hub[i]; hv0[h] += D.total[i]; he0[h] += D.cols[i]; hn[h]++; HB[h].cnt0[t0[i]]++; HB[h].vol0[t0[i]] += D.total[i]; }
+    const base = totV0 * (P.R - P0) - P.cq * totE0;
+    for (let r = 0; r < runs; r++) {
+      const off = r * n;
+      ft.set(t0); inG.fill(0);
+      let groups = 0, grpF = 0, saved = 0;
+      const gH = new Float64Array(nH), gGroups = new Float64Array(nH), gGrpF = new Float64Array(nH), gSaved = new Float64Array(nH), eH = new Float64Array(nH), mH = new Float64Array(nH), pH = new Float64Array(nH), vH = new Float64Array(nH), cFH = new Float64Array(nH), cVH = new Float64Array(nH);
+      const cntH = HB.map(() => [0, 0, 0]), volH = HB.map(() => [0, 0, 0]);
+      const gTier = [], gMembers = [];
+      for (let k = nT - 1; k >= 1; k--) {
+        const T = thr[k - 1];
+        for (let a = 0; a < vils.length; a++) {
+          const mem = vils[a], cand = [];
+          for (let j = 0; j < mem.length; j++) {
+            const i = mem[j];
+            if (ft[i] >= k || inG[i]) continue;
+            const gain = pr[k] - pr[ft[i]];
+            if (gain <= 0) continue;
+            const w = P.poolGain ? Math.min(1, gain / P.poolGain) * trust : Math.min(1, (P.poolEps != null ? P.poolEps : eps) * gain / P0) * trust;
+            if (U[off + i] < w) cand.push(i);
+          }
+          const m = cand.length;
+          if (m < 2) continue;
+          cand.sort((x, y) => v[y] - v[x]);
+          const taken = new Uint8Array(m), tried = new Uint8Array(m), inMem = new Uint8Array(m);
+          for (let s = 0; s < m; s++) {
+            if (taken[s] || tried[s]) continue;
+            inMem.fill(0);
+            const members = [s]; inMem[s] = 1; let sum = v[cand[s]];
+            while (members.length < G && sum < T) {
+              const need = T - sum; let best = -1;
+              for (let j = m - 1; j >= 0; j--) { if (taken[j] || inMem[j]) continue; if (v[cand[j]] >= need) { best = j; break; } }
+              if (best < 0) { for (let j = 0; j < m; j++) { if (taken[j] || inMem[j]) continue; best = j; break; } if (best < 0) break; }
+              members.push(best); inMem[best] = 1; sum += v[cand[best]];
+            }
+            if (sum >= T && members.length >= 2) {
+              let se = 0, me = 0;
+              const ids = [];
+              for (const q of members) { taken[q] = 1; const i = cand[q]; ft[i] = k; inG[i] = 1; se += D.cols[i]; if (D.cols[i] > me) me = D.cols[i]; ids.push(i); }
+              groups++; grpF += members.length;
+              gMembers.push(ids); gTier.push(k);
+            } else tried[s] = 1;
+          }
+        }
+      }
+      // expected churn / uplift, economics
+      let payout = 0, vol = 0, margin = 0, events = 0, churnF = 0, churnV = 0;
+      const cnt = [0, 0, 0], vl = [0, 0, 0];
+      const chArr = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const p = pr[ft[i]], drop = P0 - p;
+        const ch = drop > 0 ? Math.min(1, eps * drop / P0) : 0;
+        chArr[i] = ch;
+        const upl = p > P0 ? Math.min(0.6, up * eps * (p - P0) / P0) : 0;
+        const vi = D.total[i] * (1 - ch) * (1 + upl);
+        payout += vi * p; vol += vi; margin += vi * (P.R - p);
+        events += D.cols[i] * (1 - ch);
+        { const h = D.hub[i]; eH[h] += D.cols[i] * (1 - ch); mH[h] += vi * (P.R - p); pH[h] += vi * p; vH[h] += vi; cFH[h] += ch; cVH[h] += ch * D.total[i]; cntH[h][ft[i]] += 1 - ch; volH[h][ft[i]] += vi; }
+        churnF += ch; churnV += ch * D.total[i];
+        cnt[ft[i]] += 1 - ch; vl[ft[i]] += vi;
+        if (H && (P.histHub == null || P.histHub < 0 || D.hub[i] === P.histHub)) { const b = P.binIdx[i]; H.churn[b] += ch; H.churnV[b] += ch * D.total[i]; if (ft[i] > t0[i]) { H.promo[b] += 1 - ch; H.promoV[b] += (1 - ch) * D.total[i]; } else { H.stay[b] += 1 - ch; H.stayV[b] += (1 - ch) * D.total[i]; } }
+      }
+      for (let g = 0; g < gMembers.length; g++) {
+        let se = 0, me = 0, ch = 0;
+        for (const i of gMembers[g]) { se += D.cols[i]; if (D.cols[i] > me) me = D.cols[i]; ch += chArr[i]; }
+        const sv = (se - me) * (1 - ch / gMembers[g].length); saved += sv;
+        { const h = D.hub[gMembers[g][0]]; gSaved[h] += sv; gGroups[h]++; gGrpF[h] += gMembers[g].length; }
+      }
+      events -= saved;
+      const qc = P.cq * events, contrib = margin - qc;
+      acc.payout += payout; acc.volume += vol; acc.margin += margin; acc.qc += qc; acc.contrib += contrib;
+      acc.churnF += churnF; acc.churnV += churnV; acc.grpF += grpF; acc.groups += groups; acc.eventsSaved += saved;
+      for (let k = 0; k < 3; k++) { acc.cnt[k] += cnt[k]; acc.vol[k] += vl[k]; }
+      deltas.push(contrib - base);
+      for (let h = 0; h < nH; h++) { const o = HB[h], c = mH[h] - P.cq * (eH[h] - gSaved[h]); o.contrib += c; o.churnF += cFH[h]; o.churnV += cVH[h]; o.grpF += gGrpF[h]; o.groups += gGroups[h]; o.eventsSaved += gSaved[h]; o.volume += vH[h]; o.payout += pH[h]; for (let k = 0; k < 3; k++) { o.cnt[k] += cntH[h][k]; o.vol[k] += volH[h][k]; } o.dl.push(c - (hv0[h] * (P.R - P0) - P.cq * he0[h])); }
+    }
+    const out = {};
+    for (const k of ['payout', 'volume', 'margin', 'qc', 'contrib', 'churnF', 'churnV', 'grpF', 'groups', 'eventsSaved']) out[k] = acc[k] / runs;
+    out.cnt = acc.cnt.map(x => x / runs); out.vol = acc.vol.map(x => x / runs);
+    out.cnt0 = acc.cnt0; out.vol0 = acc.vol0;
+    out.base = base; out.delta = out.contrib - base;
+    out.basePayout = totV0 * P0; out.baseVolume = totV0; out.baseEvents = totE0;
+    let m = 0; for (const d of deltas) m += d; m /= deltas.length;
+    let s = 0; for (const d of deltas) s += (d - m) * (d - m);
+    out.sd = Math.sqrt(s / Math.max(1, deltas.length - 1));
+    out.avgPrice = out.payout / out.volume;
+    out.t0 = t0;
+    out.hubs = HB.map((o, h) => {
+      const r = {}; for (const k of ['contrib', 'churnF', 'churnV', 'grpF', 'groups', 'eventsSaved', 'volume', 'payout']) r[k] = o[k] / runs;
+      r.cnt = o.cnt.map(x => x / runs); r.vol = o.vol.map(x => x / runs); r.cnt0 = o.cnt0; r.vol0 = o.vol0;
+      r.n = hn[h]; r.name = D.hubs[h]; r.base = hv0[h] * (P.R - P0) - P.cq * he0[h]; r.delta = r.contrib - r.base;
+      r.baseVolume = hv0[h]; r.basePayout = hv0[h] * P0; r.baseEvents = he0[h]; r.avgPrice = r.volume > 0 ? r.payout / r.volume : 0;
+      let mm = 0; for (const d of o.dl) mm += d; mm /= o.dl.length; let ss = 0; for (const d of o.dl) ss += (d - mm) * (d - mm); r.sd = Math.sqrt(ss / Math.max(1, o.dl.length - 1));
+      return r; });
+    if (H) { for (const k of ['stay', 'promo', 'churn', 'stayV', 'promoV', 'churnV']) for (let b = 0; b < H.nb; b++) H[k][b] /= runs; out.hist = H; }
+    return out;
+  };
+  E.defaults = function () {
+    return { metric: 'coll', tiers: 3, T: [6, 20], price: [57, 58, 59], P0: 58, eps: 10, upShare: 0.5, trust: 0.5, G: 5, village: 30, R: 63.5, cq: 5 };
+  };
+  if (typeof module !== 'undefined') module.exports = E; else root.Engine = E;
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<script>
+const RAW = {"hubs":["KSC Agr-e-hub Ogembo","Kilgoris Agr-e-hub","Magena Agr-e-hub","Sotik Agr-E-Hub","enosaen agri_e_hub"],"f":[[2903.0,20.0,1],[1789.5,40.0,3],[1734.1,20.0,1],[1101.5,20.0,3],[974.6,20.0,3],[953.9,39.0,3],[905.4,20.0,1],[867.8,20.0,1],[851.1,20.0,1],[838.2,20.0,3],[754.9,20.0,1],[711.9,19.0,1],[540.9,19.0,1],[516.8,20.0,1],[513.7,39.01,3],[468.6,20.0,1],[464.5,20.0,3],[448.7,20.0,3],[429.7,20.0,2],[427.3,19.0,2],[420.4,20.0,1],[376.6,18.0,1],[366.3,19.99,1],[359.3,19.99,1],[353.9,19.99,1],[347.8,20.0,1],[345.3,19.0,1],[337.7,19.99,1],[337.3,19.0,1],[334.0,10.0,3],[333.7,19.0,4],[333.6,20.0,3],[313.3,19.99,1],[310.6,19.0,4],[299.0,20.0,3],[287.9,19.0,4],[285.6,20.0,1],[283.4,12.0,3],[280.0,16.0,4],[279.7,19.99,1],[279.3,19.99,1],[266.3,19.99,1],[263.5,19.0,1],[255.2,20.0,3],[251.3,18.99,1],[244.7,19.0,1],[237.3,19.0,3],[233.8,17.0,1],[228.8,15.0,4],[226.1,19.99,1],[225.5,19.0,3],[221.2,20.0,4],[218.8,20.0,4],[218.2,20.0,1],[216.2,20.0,3],[215.9,19.99,2],[213.5,19.99,1],[212.9,19.99,4],[204.0,20.0,1],[201.9,19.99,4],[201.7,19.99,2],[200.5,19.99,3],[200.1,19.99,3],[196.3,19.0,1],[195.1,19.99,3],[193.9,19.99,1],[193.7,19.01,3],[192.3,19.0,1],[191.4,19.01,1],[187.4,20.0,1],[187.3,19.0,4],[186.0,22.99,3],[185.9,19.99,1],[183.6,20.0,2],[183.3,18.99,3],[182.5,18.0,3],[179.3,19.99,1],[179.0,15.0,4],[178.3,19.99,1],[176.5,19.99,3],[174.7,8.0,1],[174.7,19.99,3],[173.3,21.01,2],[173.1,19.99,1],[171.0,20.0,3],[170.4,20.0,1],[167.3,20.99,1],[166.3,19.01,4],[165.5,19.99,3],[165.1,19.99,3],[164.8,20.0,1],[162.3,16.99,1],[162.0,20.0,3],[162.0,18.99,3],[161.8,17.0,4],[160.9,19.99,1],[160.2,20.0,4],[157.0,11.0,3],[156.0,17.99,1],[155.2,20.0,3],[155.1,12.0,3],[154.6,20.0,2],[154.0,20.0,1],[150.5,20.01,2],[150.0,1.0,2],[149.7,19.99,1],[146.4,20.0,1],[143.7,18.01,2],[142.9,9.0,3],[142.4,16.0,1],[142.3,17.0,3],[141.8,20.0,1],[141.4,17.0,1],[141.3,19.99,1],[140.1,19.99,4],[140.0,20.0,1],[139.3,19.0,2],[139.1,16.01,4],[138.6,17.01,1],[137.1,18.99,1],[136.3,19.01,3],[136.2,20.0,1],[135.6,25.98,3],[135.6,18.99,2],[134.3,19.99,1],[134.2,20.0,1],[134.0,20.0,3],[133.9,20.01,2],[133.0,18.0,3],[130.9,18.01,1],[128.7,20.02,2],[127.5,18.01,3],[127.5,19.98,3],[127.1,19.98,1],[127.0,20.0,2],[126.7,17.01,1],[126.3,19.98,3],[126.2,17.01,2],[124.9,19.01,3],[124.6,18.01,1],[124.2,18.0,1],[124.1,19.0,1],[123.4,17.99,3],[123.3,17.01,1],[123.0,20.0,3],[121.6,17.99,3],[120.6,20.0,3],[120.4,18.0,1],[119.9,16.01,2],[119.8,20.0,2],[119.3,7.0,4],[118.8,17.0,1],[118.3,19.98,2],[117.8,19.0,2],[117.3,19.01,3],[116.4,18.99,4],[115.2,20.0,2],[115.1,18.01,4],[113.5,17.99,3],[113.3,19.98,1],[112.5,19.0,4],[112.3,18.0,1],[112.1,17.01,1],[111.9,19.0,4],[111.7,19.0,4],[111.5,12.0,2],[110.3,17.0,4],[109.8,20.0,1],[109.6,20.0,1],[109.3,19.98,1],[109.0,16.01,2],[109.0,20.0,3],[109.0,20.0,1],[108.7,19.0,1],[108.2,19.02,2],[108.1,19.0,4],[108.0,17.01,1],[106.9,19.98,1],[106.9,21.0,3],[106.7,18.99,1],[106.3,19.98,1],[106.0,15.99,2],[106.0,19.0,2],[104.7,19.98,3],[104.6,20.0,2],[104.3,17.98,2],[104.2,19.01,2],[103.9,19.98,2],[102.8,20.0,4],[102.7,16.0,4],[102.6,20.0,2],[102.6,18.0,1],[101.6,16.99,3],[101.4,17.01,2],[101.3,12.0,4],[101.2,20.0,1],[100.6,20.0,3],[100.5,18.01,4],[100.0,1.0,2],[99.4,18.01,3],[99.4,19.01,2],[99.3,16.02,2],[99.2,16.0,2],[99.1,17.99,3],[98.5,18.98,2],[98.5,11.01,3],[98.2,18.99,2],[97.8,18.99,2],[97.7,19.98,1],[97.6,17.0,1],[97.6,20.0,1],[97.1,19.98,3],[96.4,17.99,1],[95.5,19.98,3],[95.5,19.98,3],[95.2,18.0,1],[95.2,21.02,2],[94.6,20.0,1],[94.6,19.0,3],[93.4,18.98,1],[93.2,17.01,4],[92.3,19.98,4],[92.2,18.01,3],[91.8,19.01,3],[91.7,18.02,1],[90.9,13.0,3],[90.9,16.0,3],[90.5,15.99,2],[89.7,19.0,4],[89.7,15.99,3],[89.2,14.99,1],[89.0,16.01,4],[88.8,19.01,1],[88.7,17.99,1],[88.7,10.0,3],[88.5,17.99,3],[88.5,18.99,3],[88.5,19.98,2],[88.0,20.0,3],[87.2,19.0,3],[86.7,19.98,3],[86.4,20.0,1],[85.9,18.01,3],[85.5,19.98,3],[85.0,20.0,3],[84.8,18.0,1],[83.7,16.0,2],[83.5,18.0,4],[82.9,19.01,1],[82.9,14.0,1],[81.9,19.98,1],[81.2,20.0,2],[80.7,18.01,2],[80.6,17.0,4],[80.1,18.98,1],[80.1,19.03,2],[80.0,15.01,3],[78.6,17.01,1],[78.1,19.97,2],[77.6,20.0,2],[77.4,6.0,4],[77.4,20.0,2],[77.4,15.0,2],[76.9,18.01,4],[76.6,16.98,1],[76.3,20.03,2],[76.0,14.99,2],[75.3,18.01,3],[75.3,15.0,2],[74.6,20.0,1],[74.5,17.01,4],[74.3,12.99,4],[74.2,14.0,3],[74.1,17.0,1],[74.1,16.0,1],[74.1,19.0,2],[73.6,17.0,3],[73.6,17.0,2],[73.4,19.02,3],[73.2,19.01,1],[73.1,18.0,2],[72.9,19.03,2],[72.1,15.99,2],[72.0,20.0,2],[71.8,17.99,2],[71.6,15.01,2],[71.4,20.0,2],[71.4,20.0,4],[71.1,19.01,3],[70.6,14.01,1],[70.0,20.0,3],[70.0,17.99,2],[69.6,16.98,2],[69.3,17.03,2],[69.3,18.0,2],[69.3,19.97,2],[69.1,13.99,1],[68.9,17.01,2],[68.9,15.01,2],[68.5,16.0,2],[68.5,18.98,3],[68.0,15.01,1],[67.8,16.99,4],[67.7,19.02,2],[67.5,15.0,1],[67.3,17.99,4],[66.6,21.01,2],[66.5,18.02,2],[66.2,20.0,1],[66.0,20.0,3],[65.8,17.0,3],[65.2,12.99,2],[65.0,14.01,1],[64.7,15.01,2],[63.9,9.0,1],[63.9,18.0,1],[63.9,19.02,3],[63.1,12.02,2],[63.0,20.0,3],[63.0,16.98,3],[62.9,19.0,2],[62.9,19.0,4],[62.8,18.97,1],[62.4,11.01,2],[62.4,20.0,2],[62.2,14.99,1],[61.8,15.0,4],[61.7,18.98,2],[61.6,13.02,2],[61.6,19.01,2],[61.5,10.0,3],[61.5,11.99,1],[61.3,20.03,2],[61.1,18.98,2],[60.7,18.97,2],[60.6,13.0,2],[60.6,20.0,4],[60.4,18.99,1],[59.9,17.02,1],[59.8,20.0,1],[59.8,7.0,4],[59.8,18.01,2],[59.8,18.01,1],[59.7,13.01,1],[59.7,17.98,2],[59.6,10.0,1],[59.5,19.97,3],[59.3,18.02,4],[59.3,19.01,3],[59.2,13.01,1],[59.0,15.01,3],[59.0,18.97,2],[59.0,17.0,2],[58.8,19.03,2],[58.8,17.98,1],[58.0,20.0,3],[58.0,18.01,3],[58.0,17.01,3],[57.7,19.97,2],[57.6,16.99,2],[57.5,15.01,2],[57.3,19.97,1],[56.9,12.99,3],[56.9,11.01,1],[56.6,16.03,2],[56.6,18.03,2],[56.5,17.02,2],[56.5,17.99,4],[56.3,17.99,1],[56.0,18.98,1],[55.8,18.98,3],[55.5,19.01,4],[55.4,16.99,2],[55.2,18.97,2],[55.1,19.0,4],[55.0,13.99,1],[54.9,11.99,2],[54.8,13.98,2],[54.8,19.03,2],[54.3,19.96,1],[54.2,14.01,2],[53.7,15.98,2],[53.6,19.01,3],[53.3,19.96,3],[53.2,14.0,2],[53.1,15.99,2],[53.0,13.98,2],[52.9,14.99,1],[52.9,19.03,2],[52.7,16.02,2],[52.6,18.99,2],[52.5,20.04,2],[52.3,19.96,1],[52.2,18.98,3],[52.2,13.99,1],[52.1,10.99,1],[52.1,19.01,2],[52.0,14.99,1],[51.7,19.01,2],[51.7,16.01,4],[51.6,18.97,2],[51.5,15.01,1],[51.3,16.99,2],[51.2,18.03,1],[51.1,14.0,2],[50.9,13.98,3],[50.9,16.01,2],[50.7,11.99,1],[50.4,16.0,2],[50.1,15.0,3],[49.8,17.0,1],[49.7,14.0,2],[49.5,19.96,1],[49.5,18.0,2],[49.4,15.99,2],[49.4,16.98,4],[49.4,17.03,2],[49.1,13.99,1],[49.0,14.98,1],[48.8,15.02,2],[48.8,10.99,3],[48.6,14.01,2],[48.4,16.98,3],[48.3,15.99,2],[48.3,15.99,2],[48.1,19.96,1],[48.1,15.98,2],[48.0,16.0,3],[48.0,17.98,2],[48.0,20.0,1],[47.9,12.98,2],[47.9,19.96,3],[47.7,18.0,3],[47.5,11.99,4],[47.1,17.0,1],[46.9,12.99,1],[46.8,5.0,3],[46.8,18.0,1],[46.5,15.0,2],[46.3,17.02,3],[46.3,13.01,4],[46.2,20.0,2],[46.0,11.0,1],[46.0,17.97,3],[45.8,18.03,3],[45.8,20.0,2],[45.7,16.99,1],[45.6,17.01,1],[45.5,19.96,3],[45.3,15.0,2],[45.3,19.03,3],[45.0,18.0,2],[44.8,17.99,3],[44.8,20.0,1],[44.7,15.0,2],[44.6,17.98,2],[44.5,19.96,2],[44.2,17.97,3],[44.0,18.97,3],[43.8,15.0,2],[43.8,12.0,4],[43.7,14.01,2],[43.6,15.97,3],[43.6,20.0,2],[43.6,17.03,1],[43.3,15.98,2],[43.2,15.0,3],[43.2,4.0,1],[43.2,18.0,4],[43.1,16.02,4],[42.9,21.03,2],[42.8,15.02,2],[42.7,15.04,2],[42.6,12.99,4],[42.6,19.02,1],[42.4,19.01,2],[42.3,18.0,2],[42.2,15.98,3],[42.2,15.98,2],[42.0,13.0,2],[41.6,19.0,2],[41.6,19.0,1],[41.5,11.99,2],[41.5,19.95,2],[41.4,13.02,4],[41.2,17.99,3],[41.1,16.98,4],[41.0,17.98,3],[41.0,13.99,4],[40.9,18.02,2],[40.7,14.03,2],[40.6,10.0,1],[40.6,17.96,3],[40.5,17.02,3],[40.5,16.01,3],[40.4,12.02,2],[40.2,15.0,2],[40.2,16.02,1],[40.1,7.0,4],[40.1,13.02,3],[39.9,15.0,1],[39.8,15.02,3],[39.8,14.01,1],[39.8,17.01,2],[39.8,14.01,2],[39.7,14.98,1],[39.6,7.0,3],[39.3,18.99,2],[39.2,17.04,2],[39.2,15.02,1],[39.2,16.97,2],[39.1,17.0,2],[39.0,18.06,2],[39.0,15.98,2],[39.0,17.97,3],[38.8,12.01,2],[38.8,13.02,3],[38.7,18.97,2],[38.5,19.06,2],[38.4,11.0,1],[38.3,18.96,2],[38.2,19.0,3],[38.0,15.97,3],[37.9,19.95,1],[37.7,18.04,3],[37.7,19.04,3],[37.7,19.04,2],[37.5,16.03,2],[37.5,18.03,2],[37.5,13.02,3],[37.4,10.0,1],[37.4,17.0,2],[37.3,14.98,1],[37.3,13.0,2],[37.3,19.03,2],[37.3,17.03,2],[37.3,11.99,2],[37.2,13.01,4],[37.2,18.06,2],[37.1,15.99,2],[37.1,11.01,2],[37.0,11.97,2],[36.9,19.02,3],[36.8,13.99,2],[36.7,15.96,2],[36.5,7.01,3],[36.5,16.01,2],[36.3,17.97,3],[36.3,15.0,2],[36.2,20.0,2],[36.2,20.0,2],[36.0,14.01,2],[35.9,16.03,2],[35.6,17.98,4],[35.5,13.98,2],[35.5,13.98,3],[35.5,18.02,1],[35.4,17.97,1],[35.2,16.0,2],[35.1,18.0,2],[35.1,17.04,2],[35.0,5.0,3],[35.0,11.99,3],[34.9,16.01,2],[34.9,14.98,2],[34.7,17.98,2],[34.7,13.0,2],[34.7,17.01,2],[34.7,17.98,1],[34.6,17.04,2],[34.6,15.04,2],[34.6,16.02,1],[34.6,18.02,2],[34.6,14.01,2],[34.5,17.0,2],[34.3,15.04,2],[34.3,6.0,1],[34.2,16.06,2],[34.0,8.99,2],[34.0,4.0,3],[34.0,14.98,3],[34.0,14.98,2],[33.9,15.99,1],[33.7,19.04,2],[33.7,11.01,2],[33.6,11.02,0],[33.6,18.98,2],[33.6,15.0,2],[33.4,13.97,2],[33.4,15.98,2],[33.3,11.03,2],[33.3,16.99,2],[33.1,14.03,2],[33.0,2.0,3],[33.0,4.0,3],[33.0,12.0,4],[32.9,16.05,2],[32.8,14.98,2],[32.8,15.05,2],[32.7,13.97,2],[32.6,15.98,2],[32.6,15.98,2],[32.5,17.02,2],[32.5,14.01,3],[32.5,15.05,2],[32.2,10.99,2],[32.2,12.01,2],[32.0,17.98,3],[32.0,17.02,2],[32.0,13.01,2],[31.8,15.98,3],[31.8,17.97,3],[31.5,14.0,3],[31.5,18.0,3],[31.4,19.03,2],[31.4,18.05,2],[31.3,17.01,2],[31.0,17.03,3],[30.5,10.0,3],[30.3,19.06,3],[30.2,16.97,1],[30.1,19.93,3],[30.0,15.0,3],[30.0,17.96,3],[29.9,13.97,2],[29.9,15.03,4],[29.8,12.02,3],[29.8,17.95,2],[29.6,13.96,2],[29.6,15.03,2],[29.1,12.99,1],[29.0,13.0,2],[28.8,10.99,3],[28.8,9.0,2],[28.6,15.05,2],[28.6,18.94,3],[28.5,8.99,4],[28.5,11.97,1],[28.5,8.01,2],[28.4,13.03,4],[28.4,15.96,2],[28.3,11.99,2],[28.3,14.97,2],[28.3,10.97,2],[28.2,15.0,3],[28.2,14.03,2],[28.2,7.0,1],[28.1,8.01,2],[28.1,15.03,2],[28.0,14.97,1],[28.0,14.0,3],[28.0,16.0,1],[27.9,7.99,1],[27.9,15.0,4],[27.8,9.0,2],[27.8,10.0,2],[27.7,16.99,3],[27.6,14.01,3],[27.5,12.01,2],[27.4,13.05,2],[27.4,10.0,2],[27.3,17.96,4],[27.3,18.96,3],[27.3,7.0,2],[27.2,17.0,2],[27.0,6.99,2],[26.8,16.96,2],[26.8,14.97,3],[26.8,8.99,3],[26.8,8.0,2],[26.6,15.03,2],[26.6,10.99,2],[26.6,11.98,2],[26.4,18.99,2],[26.3,18.01,2],[26.3,15.03,3],[26.3,11.0,2],[26.2,12.97,1],[26.1,14.03,2],[26.0,18.98,3],[25.9,18.91,2],[25.6,6.99,4],[25.4,11.0,2],[25.3,12.97,2],[25.2,11.0,2],[25.2,8.0,3],[25.2,12.99,2],[25.0,1.0,2],[25.0,12.02,2],[24.7,14.03,2],[24.6,13.02,2],[24.6,15.97,3],[24.5,16.01,3],[24.4,14.97,3],[24.3,10.0,2],[24.2,8.01,2],[24.1,16.97,3],[24.1,14.01,2],[24.1,15.96,2],[24.1,10.0,3],[24.0,12.0,2],[24.0,13.04,2],[24.0,11.01,2],[24.0,10.0,2],[23.9,17.97,2],[23.8,11.02,2],[23.8,15.06,2],[23.8,14.0,2],[23.7,16.01,2],[23.6,12.97,4],[23.6,21.07,2],[23.5,18.95,2],[23.4,15.0,2],[23.3,9.0,1],[23.0,12.99,2],[23.0,12.99,3],[22.9,10.0,2],[22.8,16.06,2],[22.7,19.08,2],[22.7,9.01,2],[22.7,12.97,2],[22.7,15.03,3],[22.6,12.99,3],[22.6,16.03,2],[22.4,16.0,4],[22.3,14.97,2],[22.2,7.03,2],[22.2,18.05,3],[22.1,3.0,4],[22.1,11.0,2],[22.1,13.0,3],[22.1,16.01,2],[22.0,11.0,3],[21.9,14.04,2],[21.8,7.01,2],[21.8,13.97,3],[21.8,17.03,3],[21.5,17.06,2],[21.5,11.03,2],[21.4,13.99,2],[21.3,6.0,2],[21.1,15.98,2],[21.1,8.98,2],[21.0,17.95,2],[21.0,4.0,3],[20.9,10.0,2],[20.9,11.0,2],[20.8,13.96,2],[20.8,11.01,2],[20.7,7.99,2],[20.7,6.02,2],[20.6,9.0,2],[20.5,4.0,3],[20.3,14.0,3],[20.1,17.03,2],[20.0,20.0,3],[19.8,13.03,2],[19.7,16.02,2],[19.6,7.0,2],[19.6,20.0,2],[19.4,10.96,2],[19.3,6.99,2],[19.2,10.97,2],[19.2,10.0,2],[19.1,9.01,2],[19.0,19.0,3],[19.0,3.0,2],[19.0,15.97,3],[19.0,16.96,3],[18.9,9.04,2],[18.8,10.99,2],[18.8,14.03,3],[18.7,19.08,3],[18.6,7.98,4],[18.6,13.01,3],[18.6,16.03,2],[18.5,14.02,2],[18.5,8.98,3],[18.4,18.04,3],[18.3,8.03,2],[18.3,7.99,3],[18.2,11.97,3],[18.1,8.01,2],[17.9,10.0,2],[17.8,8.02,2],[17.8,7.98,2],[17.5,8.03,2],[17.5,12.96,1],[17.5,3.0,3],[17.5,16.06,4],[17.4,13.08,2],[17.3,14.07,2],[17.0,4.0,1],[17.0,12.06,2],[17.0,11.97,2],[16.9,13.0,3],[16.8,12.0,1],[16.7,7.02,2],[16.7,12.01,3],[16.6,3.0,1],[16.6,13.95,3],[16.6,8.02,2],[16.5,8.97,2],[16.2,6.0,2],[16.0,4.0,3],[16.0,3.0,1],[16.0,16.0,3],[16.0,16.0,3],[16.0,13.01,2],[16.0,4.0,3],[15.8,9.03,2],[15.6,12.0,2],[15.6,10.0,2],[15.6,7.03,2],[15.6,10.0,2],[15.6,7.0,2],[15.5,5.0,1],[15.5,15.98,3],[15.4,15.1,2],[15.3,10.0,3],[15.3,10.0,3],[15.2,5.0,2],[15.2,12.99,2],[15.0,13.04,3],[15.0,6.0,3],[15.0,15.0,3],[14.8,8.0,2],[14.8,7.01,4],[14.6,6.01,2],[14.6,4.0,1],[14.5,12.08,2],[14.5,7.0,3],[14.4,8.0,2],[14.4,13.98,2],[14.3,12.02,2],[14.2,13.03,2],[14.2,12.03,2],[14.1,11.95,4],[14.0,14.0,3],[14.0,2.0,3],[14.0,5.0,3],[13.9,7.02,2],[13.9,3.01,2],[13.9,5.99,2],[13.8,10.0,2],[13.7,6.01,2],[13.6,10.0,2],[13.5,11.95,3],[13.4,11.07,2],[13.4,5.0,2],[13.3,7.0,2],[13.3,11.98,3],[13.3,6.02,2],[13.1,8.97,2],[13.1,7.99,2],[13.1,7.01,1],[13.0,3.0,1],[13.0,4.0,1],[12.9,9.02,2],[12.7,7.99,4],[12.7,3.99,2],[12.7,7.02,2],[12.6,12.0,2],[12.6,4.0,1],[12.3,3.99,1],[12.2,10.99,2],[12.2,3.0,3],[12.1,11.98,2],[12.1,5.0,4],[12.1,5.02,2],[12.0,4.0,3],[11.9,6.01,4],[11.6,10.0,2],[11.2,5.02,2],[11.1,5.0,2],[11.0,5.0,1],[11.0,5.0,2],[10.9,5.02,2],[10.9,5.02,2],[10.8,8.0,4],[10.7,6.01,2],[10.7,2.0,4],[10.7,7.99,2],[10.7,3.0,1],[10.2,2.0,2],[10.2,3.0,1],[10.2,2.99,2],[10.1,3.01,2],[10.1,8.94,2],[10.1,8.02,2],[10.0,5.0,3],[10.0,3.0,3],[10.0,2.0,3],[10.0,10.0,3],[9.3,8.02,2],[9.2,7.02,2],[9.1,8.92,2],[9.0,9.0,3],[9.0,1.0,4],[9.0,3.0,3],[8.9,8.02,2],[8.7,7.02,3],[8.5,2.0,1],[8.4,2.99,2],[8.4,2.0,1],[8.3,2.0,4],[8.3,6.01,2],[8.3,3.0,1],[8.3,3.02,2],[8.2,6.03,2],[8.2,5.0,4],[8.1,5.0,2],[8.0,2.0,3],[8.0,1.0,3],[8.0,6.02,3],[7.8,1.0,2],[7.8,4.0,3],[7.6,2.0,1],[7.5,1.0,3],[7.5,3.0,3],[7.5,6.0,3],[7.1,6.96,2],[7.0,2.0,2],[7.0,3.0,3],[6.8,3.02,2],[6.6,3.03,2],[6.5,1.0,2],[6.5,3.02,2],[6.5,5.0,3],[6.4,1.0,4],[6.4,2.0,2],[6.2,4.0,2],[6.2,4.0,4],[6.0,1.0,3],[5.9,6.02,2],[5.8,5.0,1],[5.3,1.0,4],[5.3,3.98,1],[5.3,1.01,2],[5.2,4.0,3],[5.0,1.0,1],[5.0,1.0,2],[4.8,4.03,2],[4.8,2.0,4],[4.5,3.0,2],[4.4,2.02,0],[4.4,2.0,2],[4.4,1.0,4],[4.2,2.0,2],[4.2,2.02,0],[4.2,2.02,2],[4.1,2.0,4],[4.0,1.01,2],[4.0,3.03,2],[4.0,3.01,2],[3.9,1.0,1],[3.8,2.0,1],[3.5,2.99,2],[3.5,2.99,2],[3.4,1.0,2],[3.4,1.0,2],[3.3,2.0,2],[3.3,1.02,2],[3.2,2.01,2],[3.2,1.0,1],[3.0,1.0,1],[3.0,3.0,3],[2.5,1.0,1],[2.5,1.0,2],[2.5,1.0,3],[2.5,1.0,2],[2.4,0.99,2],[2.4,1.02,2],[2.4,1.02,2],[2.3,1.0,2],[2.3,2.0,2],[2.2,1.0,2],[2.2,1.02,2],[2.2,1.02,2],[2.1,1.0,2],[2.1,1.0,2],[2.1,1.0,2],[2.0,1.0,2],[2.0,1.0,3],[2.0,1.0,3],[2.0,2.0,1],[2.0,1.0,1],[2.0,1.0,2],[2.0,1.0,2],[2.0,2.0,4],[2.0,2.0,3],[1.7,1.0,2],[1.7,1.03,2],[1.7,1.01,2],[1.4,1.0,4],[1.2,1.04,2],[1.2,1.04,2],[1.1,1.0,1],[1.1,1.05,2],[1.1,1.0,2],[1.1,1.0,2],[1.1,1.05,2],[1.0,1.0,3],[1.0,1.0,3],[1.0,1.0,2],[1.0,1.0,3],[1.0,1.0,3],[1.0,1.0,2]]};
+</script>
+<script>
+(function(){
+const D = Engine.prepare(RAW);
+const NAMES = ['Small','Standard','Large'];
+const TCOL = ['var(--t1)','var(--t2)','var(--t3)'];
+const $ = id => document.getElementById(id);
+const hubShort = n => /ogembo/i.test(n)?'Ogembo':/kilgoris/i.test(n)?'Kilgoris':/magena/i.test(n)?'Magena':/sotik/i.test(n)?'Sotik':/enosaen/i.test(n)?'Enosaen':n;
+const HUBIDX = {}; D.hubs.forEach((n,i)=>HUBIDX[hubShort(n)]=i);
+const view = R => S.hub<0 ? Object.assign({},R,{n:D.n,name:'All hubs'}) : Object.assign({},R.hubs[S.hub],{name:hubShort(D.hubs[S.hub])});
+const hubName = () => S.hub<0 ? 'all hubs' : hubShort(D.hubs[S.hub]);
+const nf = (x,d=0) => (Math.round(x*10**d)/10**d).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const sg = (x,d=0) => (x<0?'−':'+') + nf(Math.abs(x),d);
+const cls = x => x>=0?'pos':'neg';
+$('nF').textContent = nf(D.n);
+
+const THR = { coll:{def:[4,30],r1:[1,15,0.5],r2:[8,80,1],unit:'kg / collection',lo:0.5,hi:160,ticks:[1,2,5,10,20,50,100]},
+              month:{def:[60,500],r1:[10,200,5],r2:[100,1000,10],unit:'kg / month',lo:1,hi:3000,ticks:[3,10,30,100,300,1000,3000]} };
+const S = { hub:-1, metric:'coll', tiers:3, T:[4,30], price:[57,58,58.5], eps:3, up:0.25, trust:0.5, G:3, village:30, P0:58, margin:5.5, cq:5 };
+
+const PRESETS = [
+  {id:'rec', name:'Recommended', tiers:3, coll:[4,30], month:[60,500], price:[57,58,58.5], cls:'rec'},
+  {id:'two', name:'Two tiers', tiers:2, coll:[3,30], month:[40,500], price:[57,58,58]},
+  {id:'full', name:'Full +1 premium', tiers:3, coll:[3,30], month:[40,500], price:[57,58,59]},
+  {id:'wide', name:'Wider gap', tiers:3, coll:[3,30], month:[40,500], price:[56,58,59]},
+  {id:'cost', name:'Cost-saving', tiers:3, coll:[2,6], month:[25,100], price:[56,57.5,58]},
+  {id:'nocut', name:'No cuts (benchmark)', tiers:3, coll:[3,30], month:[40,500], price:[58,58.5,59.5]}
+];
+
+// ---------- controls ----------
+function slider(host, o){
+  const d=document.createElement('div'); d.className='ctl';
+  d.innerHTML = `<label for="s-${o.id}"><span>${o.label}</span><b id="o-${o.id}"></b></label><input type="range" id="s-${o.id}"><div class="help" id="h-${o.id}"></div>`;
+  host.appendChild(d);
+  const el=d.querySelector('input'); o.el=el;
+  el.addEventListener('input',()=>{ o.set(+el.value); render(); });
+  return o;
+}
+const CT = [];
+function build(){
+  CT.push(slider($('c-thr'),{id:'T1',label:'Lower threshold',set:v=>S.T[0]=v,get:()=>S.T[0],range:()=>THR[S.metric].r1,fmt:v=>nf(v,1)+' '+THR[S.metric].unit}));
+  CT.push(slider($('c-thr'),{id:'T2',label:'Upper threshold',set:v=>S.T[1]=v,get:()=>S.T[1],range:()=>THR[S.metric].r2,fmt:v=>nf(v,0)+' '+THR[S.metric].unit}));
+  CT.push(slider($('c-price'),{id:'P1',label:'Small tier price',set:v=>S.price[0]=v,get:()=>S.price[0],range:()=>[S.P0-4,S.P0+2,0.25],fmt:v=>nf(v,2)}));
+  CT.push(slider($('c-price'),{id:'P2',label:'Standard tier price',set:v=>S.price[1]=v,get:()=>S.price[1],range:()=>[S.P0-3,S.P0+3,0.25],fmt:v=>nf(v,2)}));
+  CT.push(slider($('c-price'),{id:'P3',label:'Large tier price',set:v=>S.price[2]=v,get:()=>S.price[2],range:()=>[S.P0-2,S.P0+4,0.25],fmt:v=>nf(v,2)}));
+  CT.push(slider($('c-beh'),{id:'eps',label:'Price sensitivity (elasticity)',set:v=>S.eps=v,get:()=>S.eps,range:()=>[0,25,0.5],fmt:v=>nf(v,1),help:()=>`A 1 KES cut makes ${nf(Math.min(100,S.eps/S.P0*100),1)}% of affected farmers leave. Observed May cuts imply roughly 2 to 5.`}));
+  CT.push(slider($('c-beh'),{id:'up',label:'Loyalty: extra supply when paid more',set:v=>S.up=v/100,get:()=>S.up*100,range:()=>[0,100,5],fmt:v=>nf(v,0)+'% of elasticity',help:()=>`A 1 KES premium raises volume by ${nf(Math.min(60,S.up*S.eps/S.P0*100),1)}%. Observed rises gave little extra milk, so keep it low.`}));
+  CT.push(slider($('c-beh'),{id:'trust',label:'Trust between farmers (willingness to pool)',set:v=>S.trust=v/100,get:()=>S.trust*100,range:()=>[0,100,5],fmt:v=>nf(v,0)+'%',help:()=>`Share of farmers below a tier who would team up with 1 or 2 neighbours when the gain is 1 KES or more (a smaller gain scales it down).`}));
+  CT.push(slider($('c-eco'),{id:'P0',label:'Current price paid (median)',set:v=>{const d=v-S.P0;S.P0=v;S.price=S.price.map(p=>p+d);},get:()=>S.P0,range:()=>[40,80,0.5],fmt:v=>nf(v,1)}));
+  CT.push(slider($('c-eco'),{id:'mar',label:'Resale margin at current price',set:v=>S.margin=v,get:()=>S.margin,range:()=>[1,15,0.5],fmt:v=>nf(v,1)+' KES/kg'}));
+  CT.push(slider($('c-eco'),{id:'cq',label:'Quality check per collection',set:v=>S.cq=v,get:()=>S.cq,range:()=>[0,20,0.5],fmt:v=>nf(v,1)+' KES'}));
+}
+function syncControls(){
+  for(const o of CT){
+    const [mn,mx,st]=o.range(); const el=o.el; el.min=mn; el.max=mx; el.step=st;
+    let v=o.get(); v=Math.min(mx,Math.max(mn,v)); el.value=v;
+    document.getElementById('o-'+o.id).textContent=o.fmt(+el.value);
+    const h=document.getElementById('h-'+o.id); if(h&&o.help) h.textContent=o.help();
+  }
+  $('s-T2').closest('.ctl').style.display = S.tiers===3?'':'none';
+  $('s-P2').closest('.ctl').style.display = S.tiers===3?'':'none';
+  $('s-P1').previousElementSibling.querySelector('span').textContent = 'Small tier price';
+  $('s-P3').previousElementSibling.querySelector('span').textContent = S.tiers===3?'Large tier price':'Large tier price (above lower threshold)';
+  document.querySelectorAll('#segHub button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.hub));
+  document.querySelectorAll('#segMetric button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.metric));
+  document.querySelectorAll('#segTiers button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.tiers));
+}
+function setMetric(m){ if(m===S.metric) return; S.metric=m; S.T=THR[m].def.slice(); render(); }
+
+// ---------- engine glue ----------
+function params(over){
+  const P = Object.assign({}, Engine.defaults(), {
+    histHub:S.hub, metric:S.metric, tiers:S.tiers, P0:S.P0, eps:S.eps, upShare:S.up, poolGain:1, trust:S.trust, G:S.G, village:S.village, R:S.P0+S.margin, cq:S.cq
+  });
+  if(S.tiers===3){ P.T=[S.T[0],S.T[1]]; P.price=[S.price[0],S.price[1],S.price[2]]; }
+  else { P.T=[S.T[0],1e12]; P.price=[S.price[0],S.price[2]]; }
+  return Object.assign(P, over||{});
+}
+let BIN_CACHE={};
+function bins(){
+  const k=S.metric; if(BIN_CACHE[k]) return BIN_CACHE[k];
+  const c=THR[k], nb=28, v=k==='coll'?D.avg:D.total, idx=new Int32Array(D.n);
+  for(let i=0;i<D.n;i++){ let b=Math.floor(Math.log(Math.max(v[i],c.lo)/c.lo)/Math.log(c.hi/c.lo)*nb); idx[i]=Math.max(0,Math.min(nb-1,b)); }
+  return BIN_CACHE[k]={idx,nb};
+}
+function sim(over,runs){ return Engine.simulate(params(over),D,runs||40,7); }
+
+// ---------- rendering ----------
+const TIPEL=$('tip');
+function histDraw(R,mode){
+  const V=mode==='v', svg=$(V?'histV':'hist'), W=780,H=300, m={l:44,r:12,t:12,b:34}, c=THR[S.metric], {nb}=bins();
+  const x=v=>m.l+(Math.log(v/c.lo)/Math.log(c.hi/c.lo))*(W-m.l-m.r);
+  const inv=px=>c.lo*Math.exp((px-m.l)/(W-m.l-m.r)*Math.log(c.hi/c.lo));
+  const h=R.hist, cnt0=new Float64Array(nb); const idx=bins().idx;
+  for(let i=0;i<D.n;i++) if(S.hub<0||D.hub[i]===S.hub) cnt0[idx[i]]+=V?D.total[i]/1000:1;
+  const A=V?{stay:h.stayV,promo:h.promoV,churn:h.churnV}:{stay:h.stay,promo:h.promo,churn:h.churn}; if(V) for(const k of ['stay','promo','churn']){ A[k]=Array.from(A[k],x=>x/1000); }
+  let ymax=0; for(let b=0;b<nb;b++) ymax=Math.max(ymax,cnt0[b]); ymax=V?(()=>{const p=Math.pow(10,Math.floor(Math.log10(ymax||1)));return Math.ceil(ymax/(2*p))*(2*p)||1;})():(Math.ceil(ymax/20)*20||20);
+  const y=v=>H-m.b-(v/ymax)*(H-m.t-m.b);
+  const edge=b=>c.lo*Math.pow(c.hi/c.lo,b/nb);
+  let s='';
+  for(let g=0;g<=4;g++){ const v=ymax*g/4; s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${V?nf(v,v<10?1:0):nf(v)}</text>`; }
+  for(const t of c.ticks){ if(t<c.lo||t>c.hi) continue; s+=`<text x="${x(t)}" y="${H-m.b+16}" text-anchor="middle">${t}</text>`; }
+  s+=`<text x="${(m.l+W-m.r)/2}" y="${H-4}" text-anchor="middle">${c.unit} (log scale)</text>`;
+  s+=`<text x="12" y="${(m.t+H-m.b)/2}" transform="rotate(-90 12 ${(m.t+H-m.b)/2})" text-anchor="middle">${V?'milk (tonnes / month)':'farmers'}</text>`;
+  const thr=S.tiers===3?[S.T[0],S.T[1]]:[S.T[0]];
+  for(let b=0;b<nb;b++){
+    const x0=x(edge(b))+0.8, x1=x(edge(b+1))-0.8, mid=Math.sqrt(edge(b)*edge(b+1));
+    let tier=0; for(let k=0;k<thr.length;k++) if(mid>=thr[k]) tier=k+1;
+    if(S.tiers===2&&tier===1) tier=2;
+    const st=A.stay[b], pr=A.promo[b], ch=A.churn[b];
+    let yb=y(0);
+    const seg=(val,col,op)=>{ if(val<=0.001) return ''; const yt=y(val)-y(0); const r=`<rect x="${x0}" y="${yb+yt}" width="${Math.max(1,x1-x0)}" height="${-yt}" fill="${col}" opacity="${op}"/>`; yb+=yt; return r; };
+    s+=`<g data-b="${b}">${seg(st,TCOL[tier],1)}${seg(pr,'var(--combine)',1)}${seg(ch,'var(--churn)',.9)}<rect x="${x0}" y="${m.t}" width="${Math.max(1,x1-x0)}" height="${H-m.t-m.b}" fill="transparent"/></g>`;
+  }
+  thr.forEach((t,k)=>{ const px=x(Math.min(c.hi,Math.max(c.lo,t)));
+    s+=`<line x1="${px}" x2="${px}" y1="${m.t}" y2="${H-m.b}" stroke="var(--fg)" stroke-dasharray="4 3" stroke-width="1.5"/>
+        <rect data-drag="${k}" x="${px-7}" y="${m.t}" width="14" height="${H-m.t-m.b}" fill="transparent" style="cursor:ew-resize"/>
+        <text x="${px+4}" y="${m.t+10}" style="fill:var(--fg);font-weight:600">${nf(t,1)}</text>`; });
+  svg.innerHTML=s; svg._inv=inv; svg._W=W; $(V?'histHubV':'histHub').textContent='· '+hubName()+(V?'':' ('+nf(S.hub<0?D.n:R.hubs[S.hub].n)+' farmers)');
+  svg.querySelectorAll('g[data-b]').forEach(g=>{
+    g.addEventListener('pointermove',e=>{ const b=+g.dataset.b; const a=edge(b),z=edge(b+1);
+      TIPEL.style.display='block'; TIPEL.style.left=(e.clientX+12)+'px'; TIPEL.style.top=(e.clientY+12)+'px';
+      TIPEL.innerHTML=`<b>${nf(a,1)} to ${nf(z,1)} ${c.unit}</b><br>${V?nf(cnt0[b],2)+' t of milk<br>kept: '+nf(A.stay[b],2)+' · via pooling: '+nf(A.promo[b],2)+' · lost: '+nf(A.churn[b],2):nf(cnt0[b])+' farmers<br>stay: '+nf(A.stay[b],1)+' · pool: '+nf(A.promo[b],1)+' · leave: '+nf(A.churn[b],1)}`; });
+    g.addEventListener('pointerleave',()=>TIPEL.style.display='none');
+  });
+  $(V?'histLegendV':'histLegend').innerHTML = `<span><i style="background:var(--t1)"></i>Small tier, stays</span>`+(S.tiers===3?`<span><i style="background:var(--t2)"></i>Standard, stays</span>`:'')+`<span><i style="background:var(--t3)"></i>Large, stays</span><span><i style="background:var(--combine)"></i>${V?'Milk of farmers who reach a higher tier by pooling':'Reaches a higher tier by pooling'}</span><span><i style="background:var(--churn)"></i>${V?'Milk lost to competitors (expected)':'Leaves for a competitor (expected)'}</span>`;
+}
+let drag=-1;
+['hist','histV'].forEach(id=>{ const el=$(id);
+el.addEventListener('pointerdown',e=>{ const t=e.target.closest('[data-drag]'); if(!t) return; drag=+t.dataset.drag; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+el.addEventListener('pointermove',e=>{ if(drag<0) return; const r=el.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*el._W; let v=el._inv(px);
+  const o=CT[drag===0?0:1], [mn,mx,st]=o.range(); v=Math.round(v/st)*st; v=Math.min(mx,Math.max(mn,v)); o.set(v); render(); });
+el.addEventListener('pointerup',()=>drag=-1); });
+
+function kpis(R0,st0){
+  const R=view(R0), st=view(st0);
+  const pct=R.delta/R.base*100, nfarm=R.n;
+  const payD=R.payout-R.basePayout;
+  const k=[
+    {l:'Net impact on Songa margin',v:`<span class="${cls(R.delta)}">${sg(R.delta)}</span> KES`,s:`per month · ${sg(pct,1)}% of ${nf(R.base/1000)}k baseline · spread ±${nf(R.sd)}`},
+    {l:'Farmers leaving',v:`${nf(R.churnF)}`,s:`${nf(R.churnF/nfarm*100,1)}% of farmers · ${nf(R.churnV/1000,1)} t (${nf(R.churnV/R.baseVolume*100,1)}% of volume)`},
+    {l:'Farmers pooling milk',v:`${nf(R.grpF)}`,s:`in ${nf(R.groups)} groups · ${nf(R.eventsSaved)} collections saved`},
+    {l:'Average price paid',v:`${nf(R.avgPrice,2)}`,s:`KES/kg vs ${nf(S.P0,2)} today · payout ${sg(payD)} KES (${sg(payD/R.basePayout*100,1)}%)`},
+    {l:'If nobody reacted',v:`<span class="${cls(st.delta)}">${sg(st.delta)}</span> KES`,s:'price mechanics alone: the gap between this and the first card is behaviour'}
+  ];
+  $('kpis').innerHTML=k.map(o=>`<div class="kpi"><div class="l">${o.l}</div><div class="v">${o.v}</div><div class="s">${o.s}</div></div>`).join('');
+}
+function chips(R0){
+  const R=view(R0);
+  const lo=Math.min(S.price[0],S.tiers===3?S.price[1]:S.price[2]), hi=Math.max(...(S.tiers===3?S.price:[S.price[0],S.price[2]]));
+  const p=S.tiers===3?S.price:[S.price[0],S.price[2]];
+  let maxGap=0; for(let i=1;i<p.length;i++) maxGap=Math.max(maxGap,p[i]-p[i-1]);
+  const c=[];
+  const gapOk = maxGap>=1 && maxGap<=2;
+  c.push([gapOk?'ok':(maxGap<1?'warn':'bad'), `Gap between tiers: ${nf(Math.min(...p.slice(1).map((v,i)=>v-p[i])),2)} to ${nf(maxGap,2)} KES`+(maxGap<1?' (may be too small to motivate pooling)':maxGap>2?' (above 2 KES)':'')]);
+  c.push([S.price[0]>=S.P0-2?'ok':'bad', `Lowest price ${nf(S.price[0],2)} (${S.price[0]>=S.P0-2?'within':'more than'} 2 KES below today)`]);
+  const topP=S.price[2]; c.push([topP>=S.P0?'ok':'bad', topP>=S.P0?'Large farmers are not cut':'Large farmers are paid less than today']);
+  const cv=R.churnV/R.baseVolume*100; c.push([cv<=3?'ok':cv<=6?'warn':'bad', `Volume at risk of leaving: ${nf(cv,1)}%`]);
+  c.push([R.delta>=0?'ok':'warn', R.delta>=0?'Pays for itself':'Costs margin: the price of recognition and pooling']);
+  $('chips').innerHTML=c.map(a=>`<span class="chip ${a[0]}">${a[1]}</span>`).join('');
+  $('gapNote').textContent = `Gaps: small to standard ${nf(S.price[1]-S.price[0],2)} · standard to large ${nf(S.price[2]-S.price[1],2)}`+(S.tiers===2?' (two-tier mode uses small and large only)':'');
+}
+function tiers(R0){
+  const R=view(R0);
+  const c=THR[S.metric], thr=S.tiers===3?[S.T[0],S.T[1]]:[S.T[0]], rows=[];
+  const labels = S.tiers===3?[0,1,2]:[0,2];
+  const nr = S.tiers===3?3:2;
+  const price = S.tiers===3?S.price:[S.price[0],S.price[2]];
+  const rule = k => k===0?`below ${nf(thr[0],1)}`:(k===nr-1?`${nf(thr[k-1],1)} and above`:`${nf(thr[k-1],1)} to ${nf(thr[k],1)}`);
+  let h=`<tr><th>Tier</th><th>Rule (${c.unit})</th><th>Price</th><th>Farmers now</th><th>Farmers after</th><th>Volume now (t)</th><th>Volume after (t)</th></tr>`;
+  for(let k=0;k<nr;k++){
+    h+=`<tr><td><span class="dot" style="background:${TCOL[labels[k]]}"></span>${NAMES[labels[k]]}</td><td>${rule(k)}</td><td>${nf(price[k],2)} <span style="color:var(--muted)">(${sg(price[k]-S.P0,2)})</span></td><td>${nf(R.cnt0[k])}</td><td>${nf(R.cnt[k])}</td><td>${nf(R.vol0[k]/1000,1)}</td><td>${nf(R.vol[k]/1000,1)}</td></tr>`;
+  }
+  h+=`<tr><td><b>Total</b></td><td></td><td>${nf(R.avgPrice,2)} avg</td><td>${nf(R.n)}</td><td>${nf(R.cnt.reduce((a,b)=>a+b,0))}</td><td>${nf(R.baseVolume/1000,1)}</td><td>${nf(R.volume/1000,1)}</td></tr>`;
+  $('tierTable').innerHTML=h;
+}
+
+// sweep
+const SW = {
+  T1:{label:'Lower threshold',pts:()=>S.metric==='coll'?lin(1,12,23):lin(10,150,15),over:(v)=>({T:[v,S.tiers===3?Math.max(S.T[1],v*1.5):1e12]}),cur:()=>S.T[0]},
+  T2:{label:'Upper threshold',pts:()=>S.metric==='coll'?lin(8,80,19):lin(100,900,17),over:(v)=>({T:[S.T[0],v]}),cur:()=>S.T[1],only3:true},
+  eps:{label:'Price sensitivity (elasticity)',pts:()=>lin(0,25,26),over:v=>({eps:v}),cur:()=>S.eps},
+  low:{label:'Small tier price',pts:()=>lin(S.P0-3,S.P0,13),over:v=>{const p=params().price.slice();p[0]=v;return {price:p};},cur:()=>S.price[0]},
+  high:{label:'Large tier price',pts:()=>lin(S.P0,S.P0+3,13),over:v=>{const p=params().price.slice();p[p.length-1]=v;return {price:p};},cur:()=>S.price[2]},
+  trust:{label:'Trust between farmers',pts:()=>lin(0,1,11),over:v=>({trust:v}),cur:()=>S.trust}
+};
+function lin(a,b,n){ const o=[]; for(let i=0;i<n;i++) o.push(a+(b-a)*i/(n-1)); return o; }
+function sweepDraw(){
+  const key=$('sweepVar').value, d=SW[key], pts=d.pts(), ys=[], sd=[];
+  for(const v of pts){ const r=view(sim(d.over(v),10)); ys.push(r.delta); sd.push(r.sd); }
+  const cur=view(sim({},40));
+  const svg=$('sweep'), W=780,H=240,m={l:60,r:14,t:12,b:34};
+  const xmin=pts[0], xmax=pts[pts.length-1];
+  const lo=Math.min(0,...ys.map((y,i)=>y-sd[i])), hi=Math.max(0,...ys.map((y,i)=>y+sd[i]));
+  const pad=(hi-lo)*.08||1, y0=lo-pad, y1=hi+pad;
+  const X=v=>m.l+(v-xmin)/(xmax-xmin)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let s='';
+  for(let g=0;g<=4;g++){ const v=y0+(y1-y0)*g/4; s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${sg(v/1000,1)}k</text>`; }
+  s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--fg)" stroke-width="1.2"/>`;
+  const fx = key==='trust'?(v=>nf(v*100)+'%'):(key==='eps'?(v=>nf(v)):(v=>nf(v,key==='low'||key==='high'?1:0)));
+  const nt=6; for(let i=0;i<nt;i++){ const v=xmin+(xmax-xmin)*i/(nt-1); s+=`<text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${fx(v)}</text>`; }
+  s+=`<text x="${(m.l+W-m.r)/2}" y="${H-3}" text-anchor="middle">${d.label}</text>`;
+  const up=pts.map((v,i)=>`${X(v)},${Y(ys[i]+sd[i])}`), dn=pts.map((v,i)=>`${X(v)},${Y(ys[i]-sd[i])}`).reverse();
+  s+=`<polygon points="${up.concat(dn).join(' ')}" fill="var(--accent)" opacity=".16"/>`;
+  s+=`<polyline points="${pts.map((v,i)=>X(v)+','+Y(ys[i])).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>`;
+  const cv=d.cur(); if(cv>=xmin&&cv<=xmax){ s+=`<line x1="${X(cv)}" x2="${X(cv)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--fg)" stroke-dasharray="3 3"/><circle cx="${X(cv)}" cy="${Y(cur.delta)}" r="5" fill="var(--fg)"/>`; }
+  svg.innerHTML=s;
+}
+function cmpDraw(){
+  let h=`<tr><th>Design</th><th>Tiers and thresholds</th><th>Prices</th><th>Net impact (KES/mo)</th><th>Leaving (% volume)</th><th>Pooling farmers</th></tr>`;
+  PRESETS.forEach(p=>{
+    const T=S.metric==='coll'?p.coll:p.month, three=p.tiers===3;
+    const over={tiers:p.tiers,T:three?[T[0],T[1]]:[T[0],1e12],price:three?p.price.slice():[p.price[0],p.price[2]]};
+    const r0=sim(over,12), r=view(r0);
+    h+=`<tr class="click" data-p="${p.id}"><td>${p.name}</td><td>${three?nf(T[0],1)+' / '+nf(T[1],0):nf(T[0],1)+' (2 tiers)'}</td><td>${(three?p.price:[p.price[0],p.price[2]]).map(v=>nf(v,2)).join(' / ')}</td><td class="${cls(r.delta)}">${sg(r.delta)}</td><td>${nf(r.churnV/r.baseVolume*100,1)}%</td><td>${nf(r.grpF)}</td></tr>`;
+  });
+  $('cmpTable').innerHTML=h;
+  $('cmpTable').querySelectorAll('tr.click').forEach(tr=>tr.addEventListener('click',()=>applyPreset(tr.dataset.p)));
+}
+function hubTable(R){
+  const rows=R.hubs.map((h,i)=>Object.assign({i,name:hubShort(D.hubs[i])},h)).sort((a,b)=>b.n-a.n);
+  const mx=Math.max(1,...rows.map(r=>Math.abs(r.delta)));
+  let h=`<tr><th>Hub</th><th>Farmers</th><th>Volume (t)</th><th>Baseline margin</th><th>Net impact (KES/mo)</th><th></th><th>% of hub margin</th><th>Leaving (% volume)</th><th>Pooling farmers</th><th>Avg price</th></tr>`;
+  for(const r of rows){
+    const sel=S.hub===r.i, w=Math.round(Math.abs(r.delta)/mx*60);
+    h+=`<tr ${r.n>=20?'class="click"':''} data-h="${r.i}" style="${sel?'background:var(--accent-soft)':''}"><td>${sel?'<b>':''}${r.name}${sel?'</b>':''}${r.n<20?' <span style="color:var(--muted)">(too small to filter)</span>':''}</td><td>${nf(r.n)}</td><td>${nf(r.baseVolume/1000,1)}</td><td>${nf(r.base)}</td><td class="${cls(r.delta)}">${sg(r.delta)}</td><td style="text-align:left"><span style="display:inline-block;height:8px;width:${w}px;border-radius:2px;background:var(${r.delta>=0?'--pos':'--neg'})"></span></td><td class="${cls(r.delta)}">${sg(r.delta/r.base*100,1)}%</td><td>${nf(r.churnV/r.baseVolume*100,1)}%</td><td>${nf(r.grpF)}</td><td>${nf(r.avgPrice,2)}</td></tr>`;
+  }
+  h+=`<tr><td><b>All hubs</b></td><td>${nf(D.n)}</td><td>${nf(R.baseVolume/1000,1)}</td><td>${nf(R.base)}</td><td class="${cls(R.delta)}"><b>${sg(R.delta)}</b></td><td></td><td class="${cls(R.delta)}">${sg(R.delta/R.base*100,1)}%</td><td>${nf(R.churnV/R.baseVolume*100,1)}%</td><td>${nf(R.grpF)}</td><td>${nf(R.avgPrice,2)}</td></tr>`;
+  $('hubTable').innerHTML=h;
+  $('hubTable').querySelectorAll('tr.click').forEach(tr=>tr.addEventListener('click',()=>{ const i=+tr.dataset.h; S.hub=(S.hub===i?-1:i); render(); }));
+}
+function recText(R){
+  $('recText').innerHTML=`<div class="rec-box"><b>Recommended starting design:</b> three tiers on kg per collection. Small (below 4 kg): 57. Standard (4 to 30 kg): 58. Large (30 kg and above): 58.5. With elasticity near 3 (what the May 2026 cuts imply), a 1 KES cut costs few farmers, and a premium for large farmers brings little extra milk. A half-shilling premium recognises the large farmers at a lower cost than a full +1. Move elasticity and the loyalty share to see where this stops paying for itself.</div>`;
+}
+
+let timer=null;
+function render(){
+  syncControls();
+  const b=bins(), R=sim({binIdx:b.idx,nb:b.nb},40), st=sim({eps:0},1);
+  kpis(R,st); chips(R); tiers(R); histDraw(R); histDraw(R,'v'); hubTable(R);
+  try{ window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>({S:JSON.parse(JSON.stringify(S))})); }catch(e){}
+  clearTimeout(timer); timer=setTimeout(()=>{ sweepDraw(); cmpDraw(); },120);
+}
+function applyPreset(id){
+  const p=PRESETS.find(x=>x.id===id); S.tiers=p.tiers; S.T=(S.metric==='coll'?p.coll:p.month).slice();
+  const off=S.P0-58; S.price=p.price.map(v=>v+off); render();
+}
+
+function start(d){
+  if(d&&d.S){ try{ Object.assign(S,d.S); }catch(e){} }
+build();
+const sel=$('sweepVar'); Object.keys(SW).forEach(k=>{ const o=document.createElement('option'); o.value=k; o.textContent=SW[k].label; sel.appendChild(o); });
+sel.value='eps'; sel.addEventListener('change',()=>sweepDraw());
+$('presets').innerHTML=PRESETS.map(p=>`<button class="${p.cls||''}" data-p="${p.id}">${p.name}</button>`).join('');
+$('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) applyPreset(b.dataset.p); });
+$('segMetric').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) setMetric(b.dataset.v); });
+$('segTiers').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ S.tiers=+b.dataset.v; render(); } });
+const HUBBTN=[['All hubs',-1],['Kilgoris','Kilgoris'],['Enosaen','Enosaen'],['Sotik','Sotik'],['Magena','Magena']];
+$('segHub').innerHTML=HUBBTN.filter(b=>b[1]===-1||HUBIDX[b[1]]!=null).map(b=>`<button data-v="${b[1]===-1?-1:HUBIDX[b[1]]}" aria-pressed="false">${b[0]}</button>`).join('');
+$('segHub').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ S.hub=+b.dataset.v; render(); } });
+recText();
+render();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.ready) hot.ready(start); else start((hot&&hot.data)||{});
+window.__S=S; window.__sim=sim;
+})();
+</script>
+</body></html>
